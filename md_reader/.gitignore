@@ -1,0 +1,14 @@
+# Dependencies / build caches (not needed at runtime: server.js uses only Node built-ins)
+node_modules/
+.npm-cache/
+
+# OS / editor
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# Logs
+*.log
+
+# Build artifacts
+*.zip

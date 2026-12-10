@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: file: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self' data:; connect-src 'self';" />
+  <title>Markdown Reader</title>
+  <link rel="stylesheet" href="vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="vendor/dsh-vars.css" />
+  <link rel="stylesheet" href="vendor/dsh-markdown.css" />
+  <link id="hljs-light" rel="stylesheet" href="vendor/hljs-github.min.css" />
+  <link id="hljs-dark" rel="stylesheet" href="vendor/hljs-github-dark.min.css" disabled />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top toolbar -->
+  <header class="toolbar">
+    <div class="toolbar-left">
+      <button id="btn-open" class="tb-btn" title="打开 (Ctrl+O)">📂 打开</button>
+      <button id="btn-save" class="tb-btn" title="保存 (Ctrl+S)" disabled>💾 保存</button>
+    </div>
+    <div class="toolbar-center">
+      <span id="file-name" class="file-name">未打开文件</span>
+    </div>
+    <div class="toolbar-right">
+      <div class="layout-menu">
+        <button id="btn-layout" class="tb-btn" title="布局">布局 ▾</button>
+        <div id="layout-dropdown" class="dropdown" hidden>
+          <button type="button" data-layout="render">仅渲染</button>
+          <button type="button" data-layout="source">仅源码</button>
+          <button type="button" data-layout="split-vertical">左右分栏</button>
+          <button type="button" data-layout="split-horizontal">上下分栏</button>
+          <div class="dropdown-sep"></div>
+          <button type="button" data-ratio="0.7">左右 7:3</button>
+          <button type="button" data-ratio="0.5">左右 5:5</button>
+          <button type="button" data-ratio="0.3">左右 3:7</button>
+        </div>
+      </div>
+      <div class="zoom-group">
+        <button id="btn-font-down" class="tb-btn icon" title="减小字号">A−</button>
+        <span id="font-size-label" class="font-size-label">16</span>
+        <button id="btn-font-up" class="tb-btn icon" title="增大字号">A+</button>
+      </div>
+      <button id="btn-theme" class="tb-btn icon" title="切换主题 (Ctrl+T)">🌙</button>
+    </div>
+  </header>
+
+  <!-- Main area: sidebar outline + content -->
+  <main class="layout">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-title">目录</div>
+      <nav id="outline" class="outline"></nav>
+    </aside>
+
+    <section class="content">
+      <div id="welcome" class="welcome">
+        <h1>Markdown Reader</h1>
+        <p>打开一个 <code>.md</code> / <code>.markdown</code> 文件开始阅读。</p>
+        <p class="hint">双击任意 md 文件，或用「打开」按钮。</p>
+        <button id="welcome-open" class="primary-btn">选择文件…</button>
+      </div>
+
+      <div id="split" class="split" data-mode="render" hidden>
+        <div id="editor-pane" class="pane editor-pane">
+          <textarea id="editor" class="editor" spellcheck="false" placeholder="在此编辑 Markdown…"></textarea>
+        </div>
+        <div id="divider" class="divider" title="拖动调整比例"></div>
+        <div id="viewer-pane" class="pane viewer-pane">
+          <article id="viewer" class="markdown-body"></article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="vendor/marked.umd.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="vendor/hljs.bundle.js"></script>
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/mermaid.min.js"></script>
+  <script src="http-api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

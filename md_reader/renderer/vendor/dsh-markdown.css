@@ -1,0 +1,46 @@
+/* DSH markdown body styles (extracted from dsh-web-frontend) */
+.markdown-body{min-width:0;overflow-wrap:anywhere;font:var(--dsw-font-markdown-base);color:var(--dsw-alias-label-primary)}
+.markdown-body strong{font-weight:600}
+.markdown-body h1{font:var(--dsw-font-markdown-h1);margin:32px 0 16px}
+.markdown-body h2{font:var(--dsw-font-markdown-h2);margin:32px 0 16px}
+.markdown-body h3{font:var(--dsw-font-markdown-h3);margin:32px 0 16px}
+.markdown-body h4{font:var(--dsw-font-markdown-h4);margin:16px 0}
+.markdown-body :where(h5,h6){font:var(--dsw-font-markdown-base-strong);margin:16px 0}
+.markdown-body :where(h1,h2,h3,h4,h5,h6) strong{font-weight:inherit}
+.markdown-body p{margin:16px 0}
+.markdown-body :where(h4,h5,h6)+:where(ul,ol){margin-top:8px}
+.markdown-body :where(h4,h5,h6):has(+:where(ul,ol)){margin-bottom:8px}
+.markdown-body a,.markdown-body ._fileLink_rve47_59{color:var(--dsw-alias-link);font-weight:500;transition:box-shadow var(--ds-transition-duration) var(--ds-ease-in-out);position:relative;text-decoration:none;border-left:3px solid rgb(255 255 255 / 0);border-right:3px solid rgb(255 255 255 / 0);border-top:2px solid rgb(255 255 255 / 0);border-bottom:2px solid rgb(255 255 255 / 0);margin-left:-3px;margin-right:-3px}
+.markdown-body a:focus{outline:none;text-decoration:underline dotted var(--dsw-alias-link);text-underline-offset:3px}
+@media(hover:hover){.markdown-body a:hover{outline:none;text-decoration:underline dotted var(--dsw-alias-link);text-underline-offset:3px}
+.markdown-body a:focus-visible,._fileMention_rve47_92:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary))}
+.markdown-body :where(ul,ol){margin:16px 0;padding-left:18px}
+.markdown-body li:not(:first-child){margin-top:6px}
+.markdown-body li>:where(ul,ol){margin-top:4px}
+.markdown-body li::marker{line-height:24px;color:var(--dsw-alias-label-secondary)}
+.markdown-body :where(ul,ol) ol{list-style-position:inside;padding-left:0}
+.markdown-body :where(ul,ol) ol li p{display:inline}
+.markdown-body li>p{margin:8px 0}
+.markdown-body li>*:first-child{margin-top:0}
+.markdown-body hr{display:block;border:none;height:.5px;margin:32px 0;background:var(--dsw-alias-border-l2)}
+.markdown-body blockquote{border-left:2px solid var(--dsw-alias-label-caption);margin:16px 0 0;padding-left:14px}
+.markdown-body pre{margin:16px 0;font-family:var(--ds-font-family-code);overflow:auto}
+.markdown-body :not(pre)>code{display:inline-flex;align-items:center;box-sizing:border-box;font:var(--dsw-font-markdown-code);font-family:var(--ds-font-family-code);font-size:.875em!important;background-color:var(--dsw-alias-markdown-inline-code);border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);padding:0 5px}
+.markdown-body :where(h1,h2,h3,h4,h5,h6) code{font:inherit;font-family:var(--ds-font-family-code)}
+.markdown-body .katex-display{max-width:100%;overflow-x:auto;overflow-y:hidden}
+.markdown-body input[type=checkbox]{margin:0 8px 0 0;accent-color:var(--dsw-alias-label-secondary)}
+.md-table-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.md-table-scroll.md-table-wide:focus-visible{overflow-x:scroll;padding-bottom:0}
+@media(hover:hover){.md-table-scroll.md-table-wide{overflow-x:hidden;padding-bottom:var(--dsh-scrollbar-width, 5px)}
+.md-table-scroll.md-table-wide:hover{overflow-x:scroll;padding-bottom:0}
+.md-table-scroll:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary))}
+.md-table-scroll table{border-collapse:collapse;width:max-content;max-width:max-content}
+.md-table-scroll th{text-align:start;padding:10px 16px;border-bottom:.5px solid var(--dsw-alias-border-l3);border-top:none;font:var(--dsw-font-markdown-table-head);max-width:320px;max-width:min(30vw,320px);min-width:100px}
+.md-table-scroll td{padding:10px 16px;border-bottom:.5px solid var(--dsw-alias-border-l2);font:var(--dsw-font-markdown-table);max-width:320px;max-width:min(30vw,320px);min-width:100px}
+.md-table-scroll th:first-child,.md-table-scroll td:first-child{padding-left:0}
+.md-table-scroll td:last-child{padding-right:0}
+.md-table-scroll table code{font-size:11px}
+.markdown-body>*:first-child,.markdown-body p:first-child{margin-top:0!important}
+.markdown-body>*:last-child,.markdown-body p:last-child{margin-bottom:0!important}
+.markdown-body._compact_rve47_351 .md-table-scroll{width:100%;max-width:100%;margin:4px 0;padding-left:0}
+.markdown-body._compact_rve47_351 .md-table-scroll>table{z-index:auto}
