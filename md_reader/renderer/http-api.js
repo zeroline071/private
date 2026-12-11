@@ -73,6 +73,29 @@
       return { dataUrl: '/api/image?path=' + encodeURIComponent(filePath) };
     },
 
+    async listDir(dirPath) {
+      const resp = await fetch('/api/list?path=' + encodeURIComponent(dirPath));
+      const data = await resp.json().catch(() => ({}));
+      if (data.error) throw new Error(data.error);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return data;
+    },
+
+    async getRoots() {
+      try {
+        const r = await fetch('/api/roots');
+        return await r.json();
+      } catch { return { roots: [] }; }
+    },
+
+    async pickFolder() {
+      try {
+        const r = await fetch('/api/pick-folder');
+        const data = await r.json();
+        return data.path || null;
+      } catch { return null; }
+    },
+
     async getPrefs() {
       try {
         const r = await fetch('/api/prefs');

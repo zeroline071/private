@@ -22,6 +22,15 @@
     ratio: 0.5,           // source-pane share in split modes
     dirty: false,
     renderTimer: null,
+    // file browser
+    rootPath: null,       // tree root directory
+    dirPath: null,        // currently browsed directory
+    parentPath: null,     // its parent (or null)
+    dirs: [],             // subdirectories
+    files: [],            // files in current dir
+    filter: 'md',         // md | all | custom
+    customExts: [],       // for custom filter
+    sidebarRatio: 0.55,   // file-browser share of sidebar height
   };
 
   // ---- element refs -------------------------------------------------------
@@ -33,6 +42,7 @@
     welcome: document.getElementById('welcome'),
     split: document.getElementById('split'),
     editorPane: document.getElementById('editor-pane'),
+    sidebar: document.getElementById('sidebar'),
     divider: document.getElementById('divider'),
     editor: document.getElementById('editor'),
     outline: document.getElementById('outline'),
@@ -47,6 +57,14 @@
     welcomeOpen: document.getElementById('welcome-open'),
     hljsLight: document.getElementById('hljs-light'),
     hljsDark: document.getElementById('hljs-dark'),
+    // file browser
+    fbOpen: document.getElementById('fb-open'),
+    fbUp: document.getElementById('fb-up'),
+    fbPath: document.getElementById('fb-path'),
+    fbFilter: document.getElementById('fb-filter'),
+    fbCustom: document.getElementById('fb-custom'),
+    fbList: document.getElementById('fb-list'),
+    sidebarDivider: document.getElementById('sidebar-divider'),
   };
 
   // ---- markdown setup -----------------------------------------------------
@@ -310,6 +328,226 @@
     });
   }
 
+  // ---- file browser (left panel) -----------------------------------------
+  const MD_EXTS = ['md', 'markdown'];
+
+  /** Does a file pass the current filter? */
+  function passesFilter(file) {
+    if (state.filter === 'all') return true;
+    if (state.filter === 'md') return MD_EXTS.includes(file.ext);
+    if (state.filter === 'custom') {
+      if (state.customExts.length === 0) return true;
+      return state.customExts.includes(file.ext);
+    }
+    return true;
+  }
+
+  // ---- tree state: expanded folders -> their loaded children --------------
+  // dirCache: absolute path -> { dirs:[], files:[], loaded:true }
+  const dirCache = new Map();
+  // expandedSet: absolute paths currently expanded
+  const expandedSet = new Set();
+
+  /** Load (and cache) a directory's children. */
+  async function loadDirChildren(dirPath) {
+    if (dirCache.has(dirPath)) return dirCache.get(dirPath);
+    try {
+      const data = await api.listDir(dirPath);
+      const entry = { dirs: data.dirs || [], files: data.files || [], parent: data.parent };
+      dirCache.set(dirPath, entry);
+      return entry;
+    } catch (e) {
+      // Cache an empty entry with an error so we don't retry in a loop.
+      const entry = { dirs: [], files: [], parent: null, error: String(e.message || e) };
+      dirCache.set(dirPath, entry);
+      return entry;
+    }
+  }
+
+  /** Read the current path from the path box and open it as the tree root. */
+  async function openRoot(dirPath) {
+    try {
+      const data = await api.listDir(dirPath);
+      el.fbPath.value = data.path || dirPath;
+      state.rootPath = data.path || dirPath;
+      state.dirPath = state.rootPath;
+      dirCache.set(state.rootPath, { dirs: data.dirs || [], files: data.files || [], parent: data.parent });
+      expandedSet.clear();
+      expandedSet.add(state.rootPath);
+      renderTree();
+      state.prefs.folder = state.rootPath;
+      persistPrefs();
+    } catch (error) {
+      // Show the error inline in the browser instead of a modal.
+      el.fbList.innerHTML = '';
+      const err = document.createElement('div');
+      err.className = 'fb-empty';
+      err.style.color = 'var(--dsw-alias-state-error-primary, #e5484d)';
+      err.textContent = error.message || String(error);
+      el.fbList.appendChild(err);
+    }
+  }
+
+  /** Backwards-compatible alias used elsewhere. */
+  function browseDir(dirPath) { return openRoot(dirPath); }
+
+  /** Build one row (folder or file) at a given depth. */
+  function buildRow(node, kind, depth) {
+    const row = document.createElement('div');
+    row.className = 'fb-item ' + kind + (kind === 'file' && state.filePath === node.path ? ' active' : '') + (node.hidden ? ' fb-hidden' : '');
+    row.style.paddingLeft = (8 + depth * 16) + 'px';
+    row.title = node.path;
+
+    let arrow;
+    if (kind === 'dir') {
+      arrow = document.createElement('span');
+      arrow.className = 'fb-arrow';
+      arrow.textContent = expandedSet.has(node.path) ? '▾' : '▸';
+    } else {
+      arrow = document.createElement('span');
+      arrow.className = 'fb-arrow fb-arrow-spacer';
+    }
+    const ico = document.createElement('span');
+    ico.className = 'fb-ico';
+    const isMd = kind === 'file' && MD_EXTS.includes(node.ext);
+    ico.textContent = kind === 'dir' ? (expandedSet.has(node.path) ? '📂' : '📁') : (isMd ? '📝' : '📄');
+    const name = document.createElement('span');
+    name.className = 'fb-name';
+    name.textContent = node.name;
+
+    row.appendChild(arrow);
+    row.appendChild(ico);
+    row.appendChild(name);
+
+    if (kind === 'dir') {
+      row.addEventListener('click', (e) => {
+        // Arrow click only toggles; row click toggles too (like Explorer).
+        toggleFolder(node.path);
+      });
+    } else {
+      row.addEventListener('click', () => {
+        el.fbList.querySelectorAll('.fb-item.file').forEach((n) => n.classList.remove('active'));
+        row.classList.add('active');
+        openFile(node.path);
+      });
+    }
+    return row;
+  }
+
+  /** Toggle a folder's expanded state and (re)render. */
+  async function toggleFolder(dirPath) {
+    if (expandedSet.has(dirPath)) {
+      expandedSet.delete(dirPath);
+      renderTree();
+    } else {
+      expandedSet.add(dirPath);
+      renderTree();
+      // load lazily then re-render
+      try { await loadDirChildren(dirPath); } catch (e) { /* show error inline */ }
+      renderTree();
+    }
+  }
+
+  /** Recursively append children rows for an expanded folder. */
+  function appendChildren(container, dirPath, depth) {
+    const data = dirCache.get(dirPath);
+    if (!data) return;
+    if (data.error) {
+      const err = document.createElement('div');
+      err.className = 'fb-empty';
+      err.style.paddingLeft = (8 + depth * 16) + 'px';
+      err.style.color = 'var(--dsw-alias-state-error-primary, #e5484d)';
+      err.textContent = data.error;
+      container.appendChild(err);
+      return;
+    }
+    const visibleFiles = data.files.filter(passesFilter);
+    for (const d of data.dirs) {
+      container.appendChild(buildRow(d, 'dir', depth));
+      if (expandedSet.has(d.path)) {
+        appendChildren(container, d.path, depth + 1);
+      }
+    }
+    for (const f of visibleFiles) {
+      container.appendChild(buildRow(f, 'file', depth));
+    }
+    if (data.dirs.length === 0 && visibleFiles.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'fb-empty';
+      empty.style.paddingLeft = (8 + depth * 16) + 'px';
+      empty.textContent = data.files.length > 0 ? '（当前筛选下无匹配文件）' : '（空文件夹）';
+      container.appendChild(empty);
+    }
+  }
+
+  /** Render the whole tree from the current root. */
+  function renderTree() {
+    const list = el.fbList;
+    list.innerHTML = '';
+    if (!state.rootPath) {
+      list.innerHTML = '<div class="fb-empty">点右上角 📂 选择文件夹，或粘贴路径回车</div>';
+      return;
+    }
+    const rootData = dirCache.get(state.rootPath);
+    if (!rootData) return;
+    // Root itself is always expanded; render its children at depth 0.
+    appendChildren(list, state.rootPath, 0);
+    if (rootData.dirs.length === 0 && rootData.files.filter(passesFilter).length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'fb-empty';
+      empty.textContent = '（空文件夹）';
+      list.appendChild(empty);
+    }
+  }
+
+  /** Show quick-start roots (drives + common folders) as a flat tree. */
+  async function showRoots() {
+    const data = await api.getRoots();
+    const roots = data.roots || [];
+    el.fbList.innerHTML = '';
+    state.rootPath = null;
+    state.dirPath = null;
+    el.fbPath.value = '';
+    const label = document.createElement('div');
+    label.className = 'fb-empty';
+    label.textContent = '选择一个位置打开：';
+    el.fbList.appendChild(label);
+    for (const r of roots) {
+      const item = document.createElement('div');
+      item.className = 'fb-item dir';
+      item.innerHTML = '<span class="fb-arrow">▸</span><span class="fb-ico"></span><span class="fb-name"></span>';
+      item.querySelector('.fb-ico').textContent = (r.name.split(' ')[0] || '📁');
+      item.querySelector('.fb-name').textContent = r.name.replace(/^\S+\s*/, '');
+      item.title = r.path;
+      item.addEventListener('click', () => openRoot(r.path));
+      el.fbList.appendChild(item);
+    }
+  }
+
+  /** Open a native folder picker on the host; fall back to a roots list. */
+  async function openFolderPicker() {
+    try {
+      const picked = await api.pickFolder();
+      if (picked) {
+        await browseDir(picked);
+        return;
+      }
+      // Cancelled: leave the current listing as-is.
+      if (picked === null && api.pickFolder !== undefined) return;
+    } catch (e) {
+      // ignore, fall through to roots
+    }
+    await showRoots();
+  }
+
+  /** Parse a custom extension list like "c, cpp, .py" -> ['c','cpp','py']. */
+  function parseCustomExts(text) {
+    return String(text || '')
+      .split(/[\s,;]+/)
+      .map((s) => s.trim().replace(/^\./, '').toLowerCase())
+      .filter(Boolean);
+  }
+
   // ---- file operations ----------------------------------------------------
   /** Apply an already-read { path, dir, text } result to the UI. */
   function applyLoaded(result) {
@@ -325,6 +563,46 @@
     applyLayout();
     render();
     if (el.viewerPane) el.viewerPane.scrollTop = 0;
+    // Keep the file browser in sync with the opened file's folder.
+    if (result.dir) {
+      if (state.rootPath !== result.dir && !dirCache.has(result.dir)) {
+        // Open that folder as the new tree root.
+        openRoot(result.dir).catch(() => {});
+      } else {
+        // Folder already known: make sure it's expanded and refresh.
+        if (state.rootPath !== result.dir) {
+          // Reveal within the current tree if it's a descendant.
+          expandAncestors(result.dir);
+        }
+        renderTree();
+      }
+    }
+  }
+
+  /** Expand every ancestor directory between root and target in the tree. */
+  function expandAncestors(targetDir) {
+    if (!state.rootPath) return;
+    const root = state.rootPath.replace(/[\\/]+$/, '');
+    const target = targetDir.replace(/[\\/]+$/, '');
+    if (target === root) { expandedSet.add(root); return; }
+    if (!target.toLowerCase().startsWith(root.toLowerCase())) return;
+    const rel = target.slice(root.length).replace(/^[\\/]+/, '');
+    if (!rel) return;
+    const parts = rel.split(/[\\/]/);
+    let cur = root;
+    expandedSet.add(cur);
+    let acc = root;
+    for (const part of parts) {
+      acc = acc + '\\' + part;
+      expandedSet.add(acc);
+    }
+    // Ensure children are loaded for each expanded node.
+    let acc2 = root;
+    for (const part of parts) {
+      loadDirChildren(acc2).catch(() => {});
+      acc2 = acc2 + '\\' + part;
+    }
+    loadDirChildren(acc2).catch(() => {});
   }
 
   /** Open a file by absolute path, or accept a pre-read { path, dir, text }. */
@@ -426,6 +704,42 @@
     window.addEventListener('mouseup', onUp);
   })();
 
+  // ---- sidebar split (file browser over outline) --------------------------
+  function applySidebarRatio() {
+    const pct = (state.sidebarRatio * 100).toFixed(2) + '%';
+    el.sidebar.style.setProperty('--fb-h', pct);
+  }
+
+  (function setupSidebarDivider() {
+    let dragging = false;
+    const onDown = (e) => {
+      dragging = true;
+      e.preventDefault();
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+    };
+    const onMove = (e) => {
+      if (!dragging) return;
+      const sideRect = el.sidebar.getBoundingClientRect();
+      const r = (e.clientY - sideRect.top) / sideRect.height;
+      state.sidebarRatio = Math.max(0.15, Math.min(0.85, r));
+      applySidebarRatio();
+    };
+    const onUp = () => {
+      if (!dragging) return;
+      dragging = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      state.prefs.sidebarRatio = state.sidebarRatio;
+      persistPrefs();
+    };
+    if (el.sidebarDivider) {
+      el.sidebarDivider.addEventListener('mousedown', onDown);
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    }
+  })();
+
   function setDirtyIndicator(dirty) {
     state.dirty = dirty;
     if (!state.filePath) return;
@@ -477,6 +791,36 @@
   el.btnOpen.addEventListener('click', () => api.openDialog().then((r) => r && openFile(r)));
   el.welcomeOpen.addEventListener('click', () => api.openDialog().then((r) => r && openFile(r)));
   el.btnSave.addEventListener('click', saveFile);
+
+  // File browser controls
+  el.fbOpen.addEventListener('click', () => openFolderPicker());
+  el.fbUp.addEventListener('click', () => {
+    // Go to the parent of the current root.
+    if (!state.rootPath) return;
+    const rootData = dirCache.get(state.rootPath);
+    const parent = rootData && rootData.parent;
+    if (parent && parent !== state.rootPath) openRoot(parent);
+  });
+  el.fbPath.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const v = el.fbPath.value.trim();
+      if (v) openRoot(v);
+    }
+  });
+  el.fbFilter.addEventListener('change', () => {
+    state.filter = el.fbFilter.value;
+    el.fbCustom.hidden = state.filter !== 'custom';
+    state.prefs.filter = state.filter;
+    persistPrefs();
+    renderTree();
+  });
+  el.fbCustom.addEventListener('input', () => {
+    state.customExts = parseCustomExts(el.fbCustom.value);
+    state.prefs.customExts = el.fbCustom.value;
+    persistPrefs();
+    renderTree();
+  });
+
   el.btnTheme.addEventListener('click', () => {
     applyTheme(state.prefs.theme === 'dark' ? 'light' : 'dark');
     persistPrefs();
@@ -587,14 +931,26 @@
     }
 
     const prefs = await api.getPrefs();
-    state.prefs = Object.assign({ theme: 'light', fontSize: 16, layout: 'render', ratio: 0.5 }, prefs || {});
+    state.prefs = Object.assign({ theme: 'light', fontSize: 16, layout: 'render', ratio: 0.5, filter: 'md', folder: '' }, prefs || {});
     state.layout = state.prefs.layout || 'render';
     state.ratio = typeof state.prefs.ratio === 'number' ? state.prefs.ratio : 0.5;
+    state.sidebarRatio = typeof state.prefs.sidebarRatio === 'number' ? state.prefs.sidebarRatio : 0.55;
     applyTheme(state.prefs.theme);
     applyFontSize(state.prefs.fontSize);
     applyLayout();
+    applySidebarRatio();
+
+    // Restore file-browser filter + last folder.
+    state.filter = state.prefs.filter || 'md';
+    el.fbFilter.value = state.filter;
+    if (state.filter === 'custom') {
+      el.fbCustom.hidden = false;
+      el.fbCustom.value = state.prefs.customExts || '';
+      state.customExts = parseCustomExts(el.fbCustom.value);
+    }
 
     // Open the file passed on the command line / launcher, if any.
+    let openedInitial = false;
     try {
       // 1) ?path=... in the URL (from launch: double-click or launcher).
       const params = new URLSearchParams(location.search);
@@ -606,9 +962,20 @@
       }
       if (initialPath) {
         await openFile(initialPath);
+        openedInitial = true;
       }
     } catch (e) {
       console.warn('md-reader: initial file open failed', e);
+    }
+
+    // If no file was opened, restore the last browsed folder (or show roots).
+    if (!openedInitial) {
+      if (state.prefs.folder) {
+        try { await browseDir(state.prefs.folder); }
+        catch { await showRoots(); }
+      } else {
+        await showRoots();
+      }
     }
   }
 

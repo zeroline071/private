@@ -48,8 +48,36 @@
   <!-- Main area: sidebar outline + content -->
   <main class="layout">
     <aside id="sidebar" class="sidebar">
-      <div class="sidebar-title">目录</div>
-      <nav id="outline" class="outline"></nav>
+      <!-- File browser -->
+      <div class="filebrowser">
+        <div class="fb-head">
+          <span class="fb-title">文件</span>
+          <button id="fb-open" class="fb-icon-btn" title="打开文件夹">📂</button>
+        </div>
+        <div class="fb-pathbar">
+          <button id="fb-up" class="fb-icon-btn" title="上级文件夹">⬆️</button>
+          <input id="fb-path" class="fb-path" type="text" placeholder="输入文件夹路径后回车" spellcheck="false" />
+        </div>
+        <div class="fb-filterbar">
+          <select id="fb-filter" class="fb-filter" title="筛选文件类型">
+            <option value="md">仅 Markdown (.md/.markdown)</option>
+            <option value="all">全文件</option>
+            <option value="custom">指定格式…</option>
+          </select>
+          <input id="fb-custom" class="fb-custom" type="text" placeholder="如 c,cpp,py" spellcheck="false" hidden />
+        </div>
+        <div id="fb-list" class="fb-list">
+          <div class="fb-empty">点右上角 📂 选择文件夹，或粘贴路径回车</div>
+        </div>
+      </div>
+
+      <div id="sidebar-divider" class="sidebar-divider" title="拖动调整上下比例"></div>
+
+      <!-- Outline -->
+      <div class="outline-section">
+        <div class="sidebar-title">目录</div>
+        <nav id="outline" class="outline"></nav>
+      </div>
     </aside>
 
     <section class="content">
